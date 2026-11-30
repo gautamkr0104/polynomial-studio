@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polynomial Studio — Interactive Math &amp; Manim Engine</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
+</head>
+<body>
+    <!-- ═══ Top Studio Bar ═══ -->
+    <header class="studio-bar">
+        <div class="bar-left">
+            <div class="brand-mark">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M3 18C6 6 10 6 12 12C14 18 18 18 21 6" stroke-linecap="round"/>
+                    <line x1="2" y1="12" x2="22" y2="12" stroke-opacity="0.28"/>
+                    <line x1="12" y1="2" x2="12" y2="22" stroke-opacity="0.28"/>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <span class="brand-name">POLYNOMIAL STUDIO</span>
+            </div>
+        </div>
+
+        <div class="bar-center">
+            <div class="preset-strip" title="Load a mathematical curve">
+                <button class="strip-chip active" data-eq="(x^2 + y^2 - 1)^3 - x^2 y^3 = 0" data-range="-1.8,1.8,-1.5,1.7" data-aspect="1">♥ Heart</button>
+                <button class="strip-chip" data-eq="(x^2 + y^2)^2 = 2*(x^2 - y^2)" data-range="-2,2,-2,2" data-aspect="1">∞ Lemniscate</button>
+                <button class="strip-chip" data-eq="x^3 + y^3 = 3*x*y" data-range="-2.8,2.8,-2.8,2.8" data-aspect="1">Folium</button>
+                <button class="strip-chip" data-eq="x^2 + y^2 = 25" data-range="-6.5,6.5,-6.5,6.5" data-aspect="1">Circle</button>
+                <button class="strip-chip" data-eq="x^5 - 5*x^3 + 4*x" data-range="-3,3,-5,5" data-aspect="0">Quintic</button>
+                <button class="strip-chip" data-eq="x^3 - 3*x^2 + 2*x" data-range="-3,4,-3,4" data-aspect="0">Cubic</button>
+            </div>
+        </div>
+
+        <div class="bar-right">
+            <div class="cursor-telemetry" id="cursorTelemetry">
+                <span class="tel-val" id="cursorCoords">0.00, 0.00</span>
+            </div>
+            <button class="btn-inspector-toggle" id="btnToggleInspector" title="Toggle Math Details Drawer">
+                <span>fx</span>
+                <span>Details</span>
+            </button>
+            <span class="sys-pill {{ 'ok' if manim_available else 'err' }}" id="manimStatus">
+                <span class="dot"></span>
+                {% if manim_available %}Manim {{ manim_version or 'Ready' }}{% else %}Manim Missing{% endif %}
+            </span>
+            <span class="sys-pill {{ 'ok' if ffmpeg_available else 'err' }}" id="ffmpegStatus">
+                <span class="dot"></span>
+                {% if ffmpeg_available %}FFmpeg{% else %}FFmpeg Missing{% endif %}
+            </span>
+        </div>
+    </header>
+
+    <!-- ═══ 2-Column Workspace (Massive Canvas) ═══ -->
+    <main class="studio-workspace">
+        <!-- ─── Left Studio Rail ─── -->
+        <aside class="rail rail-left" id="controlPanel">
+            <section class="rail-block">
+                <div class="block-header">
+                    <span class="block-title">EQUATIONS</span>
+                    <button class="btn-mini" id="btnAddEquation" title="Add equation (max 5)">+ Add</button>
+                </div>
+                <div id="equationList" class="equation-stack"></div>
+                <div class="symbol-pad" id="symbolPad">
+                    <button class="sym-btn" data-sym="^2">x²</button>
+                    <button class="sym-btn" data-sym="^3">x³</button>
+                    <button class="sym-btn" data-sym="^">^</button>
+                    <button class="sym-btn" data-sym="*">×</button>
+                    <button class="sym-btn" data-sym="( )">( )</button>
+                    <button class="sym-btn" data-sym=" = 0">= 0</button>
+                </div>
+            </section>
+
+            <section class="rail-block">
+                <div class="block-header">
+                    <span class="block-title">VIEWPORT</span>
+                    <div class="block-actions">
+                        <label class="aspect-toggle" title="Lock 1:1 geometric aspect ratio">
+                            <input type="checkbox" id="optAspectLock" checked>
+                            <span>1:1</span>
+                        </label>
+                        <button class="btn-mini" id="btnAutoRange">Fit</button>
+                        <button class="btn-mini" id="btnResetView">1×1</button>
+                    </div>
+                </div>
+                <div class="range-grid">
+                    <label class="field"><span>X min</span><input type="number" id="xMin" value="-1.8" step="0.5" class="num-input"></label>
+                    <label class="field"><span>X max</span><input type="number" id="xMax" value="1.8" step="0.5" class="num-input"></label>
+                    <label class="field"><span>Y min</span><input type="number" id="yMin" value="-1.5" step="0.5" class="num-input"></label>
+                    <label class="field"><span>Y max</span><input type="number" id="yMax" value="1.7" step="0.5" class="num-input"></label>
+                </div>
+            </section>
+
+            <section class="rail-block">
+                <div class="block-header">
+                    <span class="block-title">THEME</span>
+                </div>
+                <div class="theme-strip" id="themeGrid"></div>
+            </section>
+
+            <section class="rail-block">
+                <div class="block-header">
+                    <span class="block-title">MANIM EXPORT</span>
+                </div>
+                <div class="preset-list" id="presetGrid"></div>
+            </section>
+
+            <section class="rail-block">
+                <div class="block-header">
+                    <span class="block-title">ANIMATION</span>
+                    <span class="mono-val" id="drawSpeedValue">2.0s</span>
+                </div>
+                <input type="range" id="optDrawSpeed" min="0.5" max="5" step="0.25" value="2" class="slider">
+                <div class="toggle-grid">
+                    <label class="chip-toggle"><input type="checkbox" id="optShowEquation" checked><span>Equation</span></label>
+                    <label class="chip-toggle"><input type="checkbox" id="optShowRoots" checked><span>Roots</span></label>
+                    <label class="chip-toggle"><input type="checkbox" id="optShowExtrema" checked><span>Extrema</span></label>
+                    <label class="chip-toggle"><input type="checkbox" id="optShowYIntercept" checked><span>Y-Int</span></label>
+                    <label class="chip-toggle"><input type="checkbox" id="optShowLabels" checked><span>Labels</span></label>
+                    <label class="chip-toggle"><input type="checkbox" id="optExplainMode"><span>Intro</span></label>
+                    <label class="chip-toggle"><input type="checkbox" id="optSequential"><span>Sequential</span></label>
+                </div>
+            </section>
+
+            <section class="rail-dock">
+                <div class="dock-row">
+                    <button class="btn-studio btn-plot" id="btnPreview">Plot</button>
+                    <button class="btn-studio btn-anim-canvas" id="btnAnimateCanvas" title="Animate curve drawing live">▶ Trace</button>
+                </div>
+                <button class="btn-studio btn-manim" id="btnRender">
+                    <span>Render Manim MP4</span>
+                </button>
+                <button class="btn-studio btn-reset" id="btnReset">Reset Studio</button>
+            </section>
+        </aside>
+
+        <!-- ─── Full-Bleed Center Canvas & Video Theater ─── -->
+        <section class="stage">
+            <div class="canvas-stage" id="previewContainer">
+                <!-- Floating Legend Pills -->
+                <div class="canvas-hud-top">
+                    <div class="hud-legend" id="hudLegend"></div>
+                    <div class="hud-controls">
+                        <button class="hud-btn" id="btnZoomIn" title="Zoom In">+</button>
+                        <button class="hud-btn" id="btnZoomOut" title="Zoom Out">−</button>
+                        <button class="hud-btn" id="btnZoomReset" title="Reset Zoom">⌖</button>
+                        <button class="hud-btn hud-btn-accent" id="btnReplayTrace" title="Replay live trace animation">▶ Trace</button>
+                    </div>
+                </div>
+
+                <div class="preview-placeholder" id="previewPlaceholder" style="display:none;"></div>
+                <canvas id="graphCanvas" class="graph-canvas"></canvas>
+
+                <!-- Floating Bottom Telemetry Pill -->
+                <div class="canvas-hud-bottom">
+                    <span class="hud-hint">Drag to pan · Scroll to zoom</span>
+                    <span id="hudReadout" class="hud-trace-readout"></span>
+                </div>
+
+                <!-- Optional Collapsible Math Details Drawer (hidden by default) -->
+                <aside class="inspector-drawer" id="inspectorDrawer">
+                    <div class="drawer-header">
+                        <span class="block-title">MATH DETAILS</span>
+                        <button class="btn-mini" id="btnCloseInspector">&times;</button>
+                    </div>
+                    <div id="analysisContent" class="inspector-body"></div>
+                </aside>
+            </div>
+
+            <!-- Video Theater -->
+            <div class="video-theater" id="videoContainer" style="display:none;">
+                <div class="theater-topbar">
+                    <div class="theater-status">
+                        <span class="status-dot-ok"></span>
+                        <span>MANIM RENDER COMPLETE</span>
+                        <span class="theater-meta" id="videoMeta"></span>
+                    </div>
+                    <div class="theater-actions">
+                        <button class="btn-studio btn-plot" id="btnDownload">Download MP4</button>
+                        <button class="btn-studio btn-reset" id="btnRenderAgain">Back to Canvas</button>
+                    </div>
+                </div>
+                <div class="theater-frame">
+                    <video id="videoPlayer" controls loop autoplay class="video-player"></video>
+                </div>
+            </div>
+
+            <!-- Render Progress Overlay -->
+            <div class="render-overlay" id="renderProgress" style="display:none;">
+                <div class="render-card">
+                    <div class="render-spinner"></div>
+                    <div class="render-title" id="progressText">Initializing Manim scene…</div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="progressBar" style="width: 10%;"></div>
+                    </div>
+                    <div class="render-sub" id="renderElapsed">Elapsed: 0.0s · Rendering frames with Manim &amp; FFmpeg</div>
+                </div>
+            </div>
+
+            <!-- Error Banner -->
+            <div class="error-toast" id="errorDisplay" style="display:none;">
+                <span class="error-tag">ERR</span>
+                <div class="error-body">
+                    <div class="error-message" id="errorMessage"></div>
+                    <div class="error-hint" id="errorHint"></div>
+                </div>
+                <button class="error-close" id="btnCloseError">&times;</button>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
